@@ -11,20 +11,25 @@ html,body{margin:0;width:100%;min-height:100%;background:#000;color:#fff;font-fa
 body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 main{position:relative;padding:24px;max-width:100%;text-align:center}
-button{background:#000;color:#fff;border:1px solid #fff;border-radius:14px;padding:19px 30px;font:600 15px system-ui,sans-serif;cursor:pointer;transition:background .2s,color .2s,transform .2s;max-width:100%}
-button:hover:not(:disabled){background:#fff;color:#000;transform:translateY(-2px)}
-button:focus-visible{outline:2px solid #fff;outline-offset:6px}
-button:disabled{opacity:.55;cursor:wait}
+.lens{position:relative;isolation:isolate;border-radius:999px;display:inline-grid;max-width:100%;background:rgba(255,255,255,.09);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 12px 48px #000a,inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff20;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.lens.ready{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 12px 48px #0008}
+.lens:hover{transform:scale(1.035)}
+.lens:active{transform:scale(.97)}
+#glass{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;opacity:0;pointer-events:none}
+.lens.ready #glass{opacity:1}
+button{position:relative;z-index:1;background:transparent;color:#fff;border:0;border-radius:inherit;padding:25px clamp(24px,6vw,48px);font:600 clamp(13px,2.8vw,16px)/1.25 system-ui,sans-serif;letter-spacing:-.025em;cursor:pointer;max-width:100%;min-height:68px;text-shadow:0 1px 8px #000;outline-offset:6px}
+button:focus-visible{outline:2px solid #fff}
+button:disabled{opacity:.65;cursor:wait}
 #status{position:absolute;top:100%;left:0;right:0;margin:0;padding:0 16px;color:#aaa;font-size:13px;line-height:1.5}
 #status:empty{display:none}
 a{color:#fff}
-@media(prefers-reduced-motion:reduce){button{transition:none}}
+@media(prefers-reduced-motion:reduce){.lens{transition:none;transform:none!important}}
 </style>
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
 <main>
-<button id="download" type="button">Download Newest Release APK</button>
+<div class="lens" id="lens"><canvas id="glass" aria-hidden="true"></canvas><button id="download" type="button">Download Newest Release APK</button></div>
 <p id="status" role="status" aria-live="polite"></p>
 </main>
 <script>
@@ -66,7 +71,7 @@ function resize(){
   const dpr=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const count=Math.max(25,Math.min(170,Math.round(w*h/12500)));
+  const count=Math.max(65,Math.min(260,Math.round(w*h/6500)));
   flakes=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,r:.8+Math.random()*3.5,v:12+Math.random()*34,o:.12+Math.random()*.58,p:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.5,angle:Math.random()*Math.PI}));
   draw(0);
 }
@@ -83,10 +88,118 @@ function draw(dt){
     ctx.stroke();ctx.restore();
   }
   ctx.globalAlpha=1;
+  if(window.cillaGlass)window.cillaGlass.render();
 }
 function tick(time){const dt=last?Math.min((time-last)/1000,.05):0;last=time;draw(dt);raf=requestAnimationFrame(tick);}
 function sync(){cancelAnimationFrame(raf);last=0;draw(0);if(!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick);}
 if(ctx){resize();sync();addEventListener('resize',resize);document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);}
+</script>
+
+<script>
+(() => {
+'use strict';
+const surface=document.getElementById('glass'),lens=document.getElementById('lens'),scene=document.getElementById('snow');
+const crop=document.createElement('canvas'),brush=crop.getContext('2d');
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const vertex=`
+attribute vec2 position;
+void main(){gl_Position=vec4(position,0.,1.);}
+`;
+const fragment=`
+precision mediump float;
+uniform sampler2D backgroundTex;
+uniform vec2 size;
+uniform vec2 sourceSize;
+uniform vec2 pointer;
+uniform float hover;
+uniform float pressed;
+uniform float ratio;
+float sdf(vec2 p,vec2 halfSize,float r){
+ vec2 q=abs(p)-halfSize+vec2(r);
+ return length(max(q,0.))+min(max(q.x,q.y),0.)-r;
+}
+vec3 sampleScene(vec2 p){
+ return texture2D(backgroundTex,clamp(vec2(.5)+p/sourceSize,vec2(.001),vec2(.999))).rgb;
+}
+void main(){
+ vec2 p=gl_FragCoord.xy/ratio-size*.5;
+ vec2 halfSize=size*.5-vec2(1.);
+ float radius=max(1.,halfSize.y);
+ float d=sdf(p,halfSize,radius);
+ float coverage=1.-smoothstep(-.8,.8,d);
+ if(coverage<=0.){gl_FragColor=vec4(0.);return;}
+ vec2 n=normalize(vec2(sdf(p+vec2(.8,0.),halfSize,radius)-sdf(p-vec2(.8,0.),halfSize,radius),sdf(p+vec2(0.,.8),halfSize,radius)-sdf(p-vec2(0.,.8),halfSize,radius))+vec2(.0001));
+ float edge=exp(-max(-d,0.)/9.);
+ float bend=pow(edge,.65)*(15.+pressed*5.);
+ vec2 ray=p-n*bend;
+ vec3 sharp=sampleScene(ray);
+ vec3 soft=(sampleScene(ray+vec2(2.5,0.))+sampleScene(ray-vec2(2.5,0.))+sampleScene(ray+vec2(0.,2.5))+sampleScene(ray-vec2(0.,2.5)))*.25;
+ vec3 glass=mix(sharp,soft,.32)*.87;
+ float light=pow(max(dot(n,normalize(vec2(-.45,1.))),0.),2.);
+ float rim=exp(-abs(d+1.2)*.95);
+ float secondRim=exp(-abs(d+3.6)*.55);
+ float top=clamp(p.y/size.y+.5,0.,1.);
+ float hotspot=exp(-length((p-pointer)/vec2(105.,65.))*2.)*hover;
+ glass+=vec3(.055+.045*top+.075*edge+.12*hotspot+.045*pressed);
+ glass+=vec3(rim*(.16+.58*light)+secondRim*.10*light);
+ gl_FragColor=vec4(clamp(glass,0.,1.),coverage);
+}
+`;
+let gl,program,texture,uniforms,ready=false,px=0,py=0,hover=0,pressed=0,hTarget=0,pTarget=0,previous=0;
+function shader(type,source){
+ const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const err=gl.getShaderInfoLog(s);gl.deleteShader(s);throw new Error(err);}
+ return s;
+}
+function init(){
+ try{
+  gl=surface.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false});
+  if(!gl||!brush)return;
+  const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);
+  program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const pos=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+  texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  uniforms=Object.fromEntries(['backgroundTex','size','sourceSize','pointer','hover','pressed','ratio'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  gl.uniform1i(uniforms.backgroundTex,0);ready=true;previous=0;render();
+ }catch(e){ready=false;lens.classList.remove('ready');console.warn('Cilla glass fallback:',e);}
+}
+function render(){
+ if(!ready||gl.isContextLost()||!scene.width||!innerWidth||!innerHeight)return;
+ const rect=lens.getBoundingClientRect();if(rect.width<1||rect.height<1)return;
+ const now=performance.now(),dt=Math.min(.05,(now-(previous||now))/1000);previous=now;
+ const lerp=motion.matches?1:1-Math.exp(-dt*17);
+ hover+=(hTarget-hover)*lerp;pressed+=(pTarget-pressed)*lerp;
+ const dpr=Math.min(devicePixelRatio||1,2),pad=24;
+ const width=Math.max(1,Math.round(rect.width*dpr)),height=Math.max(1,Math.round(rect.height*dpr));
+ const cw=Math.round((rect.width+pad*2)*dpr),ch=Math.round((rect.height+pad*2)*dpr);
+ if(surface.width!==width||surface.height!==height){surface.width=width;surface.height=height;}
+ if(crop.width!==cw||crop.height!==ch){crop.width=cw;crop.height=ch;}
+ const sx=scene.width/innerWidth,sy=scene.height/innerHeight;
+ brush.fillStyle='#000';brush.fillRect(0,0,cw,ch);
+ brush.drawImage(scene,(rect.left-pad)*sx,(rect.top-pad)*sy,(rect.width+pad*2)*sx,(rect.height+pad*2)*sy,0,0,cw,ch);
+ gl.viewport(0,0,width,height);gl.useProgram(program);gl.bindTexture(gl.TEXTURE_2D,texture);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,crop);
+ gl.uniform2f(uniforms.size,width/dpr,height/dpr);gl.uniform2f(uniforms.sourceSize,cw/dpr,ch/dpr);
+ gl.uniform2f(uniforms.pointer,px,py);gl.uniform1f(uniforms.hover,hover);gl.uniform1f(uniforms.pressed,pressed);gl.uniform1f(uniforms.ratio,dpr);
+ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lens.classList.add('ready');
+}
+function updatePointer(e){const r=lens.getBoundingClientRect();px=e.clientX-r.left-r.width/2;py=r.height/2-(e.clientY-r.top);hTarget=1;if(motion.matches)render();}
+lens.addEventListener('pointerenter',updatePointer);lens.addEventListener('pointermove',updatePointer);
+lens.addEventListener('pointerleave',()=>{hTarget=0;pTarget=0;if(motion.matches)render();});
+lens.addEventListener('pointerdown',()=>{pTarget=1;if(motion.matches)render();});
+window.addEventListener('pointerup',()=>{pTarget=0;if(motion.matches)render();});
+window.addEventListener('pointercancel',()=>{pTarget=0;if(motion.matches)render();});
+surface.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;lens.classList.remove('ready');});
+surface.addEventListener('webglcontextrestored',init);
+if(window.ResizeObserver)new ResizeObserver(render).observe(lens);
+window.cillaGlass={render};init();
+})();
 </script>
 </body>
 </html>
