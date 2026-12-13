@@ -11,13 +11,13 @@ html,body{margin:0;width:100%;min-height:100%;background:#000;color:#fff;font-fa
 body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 main{position:relative;padding:24px;max-width:100%;text-align:center}
-.lens{position:relative;isolation:isolate;border-radius:999px;display:inline-grid;max-width:100%;background:rgba(255,255,255,.09);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 12px 48px #000a,inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff20;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.lens{position:relative;isolation:isolate;border-radius:999px;display:inline-grid;max-width:100%;background:rgba(255,255,255,.065);backdrop-filter:blur(5px) saturate(1.2);-webkit-backdrop-filter:blur(5px) saturate(1.2);box-shadow:0 16px 60px #0008,inset 0 1px 2px #ffffff90,inset 0 -1px 2px #ffffff55;transition:transform .38s cubic-bezier(.22,1.5,.4,1)}
 .lens.ready{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 12px 48px #0008}
-.lens:hover{transform:scale(1.035)}
-.lens:active{transform:scale(.97)}
+.lens:hover{transform:scale(1.065)}
+.lens:active{transform:scale(.95,1.02)}
 #glass{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;opacity:0;pointer-events:none}
 .lens.ready #glass{opacity:1}
-button{position:relative;z-index:1;background:transparent;color:#fff;border:0;border-radius:inherit;padding:25px clamp(24px,6vw,48px);font:600 clamp(13px,2.8vw,16px)/1.25 system-ui,sans-serif;letter-spacing:-.025em;cursor:pointer;max-width:100%;min-height:68px;text-shadow:0 1px 8px #000;outline-offset:6px}
+button{position:relative;z-index:1;background:transparent;color:#fff;border:0;border-radius:inherit;padding:28px clamp(24px,6vw,52px);font:600 clamp(13px,2.8vw,16px)/1.25 system-ui,sans-serif;letter-spacing:-.025em;cursor:pointer;max-width:100%;min-height:76px;text-shadow:0 1px 8px #000;outline-offset:6px}
 button:focus-visible{outline:2px solid #fff}
 button:disabled{opacity:.65;cursor:wait}
 #status{position:absolute;top:100%;left:0;right:0;margin:0;padding:0 16px;color:#aaa;font-size:13px;line-height:1.5}
@@ -66,29 +66,61 @@ button.addEventListener('click',async()=>{
 const canvas=document.getElementById('snow'),ctx=canvas.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let w=0,h=0,flakes=[],raf=0,last=0;
+const mouse={x:0,y:0,px:0,py:0,vx:0,vy:0,windX:0,windY:0,active:false,alpha:0,t:0};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sprites=Array.from({length:4},(_,k)=>{
+ const c=document.createElement('canvas');c.width=c.height=48;
+ const g=c.getContext('2d');g.translate(24,24);g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=1.65;g.lineCap='round';
+ if(k===0){g.beginPath();g.arc(0,0,9,0,Math.PI*2);g.fill();}
+ else {g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;const x=Math.cos(a),y=Math.sin(a);g.moveTo(0,0);g.lineTo(x*20,y*20);for(const b of [9,14]){if(k===1&&b===9)continue;for(const side of [-1,1]){g.moveTo(x*b,y*b);g.lineTo(x*b+Math.cos(a+side*2.25)*7,y*b+Math.sin(a+side*2.25)*7);}}}g.stroke();}
+ return c;
+});
+function pointer(e){
+ const t=performance.now(),dt=clamp((t-mouse.t)/1000,.008,.08);
+ if(mouse.active){mouse.vx=clamp((e.clientX-mouse.x)/dt,-1800,1800);mouse.vy=clamp((e.clientY-mouse.y)/dt,-1800,1800);}
+ else {mouse.px=e.clientX;mouse.py=e.clientY;mouse.vx=mouse.vy=0;}
+ mouse.x=e.clientX;mouse.y=e.clientY;mouse.t=t;mouse.active=true;
+ if(reduced.matches){mouse.px=mouse.x;mouse.py=mouse.y;mouse.alpha=1;draw(0);}
+}
+window.addEventListener('pointermove',pointer,{passive:true});
+window.addEventListener('pointerdown',pointer,{passive:true});
+document.documentElement.addEventListener('pointerleave',()=>{mouse.active=false;mouse.vx=mouse.vy=0;if(reduced.matches){mouse.alpha=0;draw(0);}});
+window.addEventListener('blur',()=>{mouse.active=false;mouse.vx=mouse.vy=0;});
 function resize(){
-  w=innerWidth;h=innerHeight;
-  const dpr=Math.min(devicePixelRatio||1,2);
-  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  const count=Math.max(65,Math.min(260,Math.round(w*h/6500)));
-  flakes=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,r:.8+Math.random()*3.5,v:12+Math.random()*34,o:.12+Math.random()*.58,p:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.5,angle:Math.random()*Math.PI}));
-  draw(0);
+ w=innerWidth;h=innerHeight;const dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const count=Math.max(200,Math.min(1100,Math.round(w*h/1800)));
+ flakes=Array.from({length:count},()=>{const z=Math.random();return{x:Math.random()*w,y:Math.random()*h,z,r:1.4+z*z*6,v:55+z*145,o:.15+z*.72,p:Math.random()*Math.PI*2,spin:(Math.random()-.5)*1.9,angle:Math.random()*Math.PI,kind:z<.28?0:1+Math.floor(Math.random()*3),vx:0,vy:0};});
+ draw(0);
 }
 function draw(dt){
-  ctx.clearRect(0,0,w,h);
-  for(const f of flakes){
-    f.y+=f.v*dt;f.p+=dt*.55;f.x+=Math.sin(f.p)*10*dt;f.angle+=f.spin*dt;
-    if(f.y>h+8){f.y=-8;f.x=Math.random()*w;}
-    if(f.x<-8)f.x=w+8;if(f.x>w+8)f.x=-8;
-    ctx.globalAlpha=f.o;ctx.strokeStyle='#fff';ctx.fillStyle='#fff';
-    if(f.r<2){ctx.beginPath();ctx.arc(f.x,f.y,f.r*.65,0,Math.PI*2);ctx.fill();continue;}
-    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);ctx.lineWidth=.7;ctx.beginPath();
-    for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*f.r,Math.sin(a)*f.r);const x=Math.cos(a)*f.r*.65,y=Math.sin(a)*f.r*.65;for(const side of [-1,1]){ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a+side*2.35)*f.r*.35,y+Math.sin(a+side*2.35)*f.r*.35);}}
-    ctx.stroke();ctx.restore();
-  }
-  ctx.globalAlpha=1;
-  if(window.cillaGlass)window.cillaGlass.render();
+ ctx.clearRect(0,0,w,h);
+ const smooth=1-Math.exp(-dt*12);
+ mouse.px+=(mouse.x-mouse.px)*smooth;mouse.py+=(mouse.y-mouse.py)*smooth;
+ mouse.alpha+=((mouse.active?1:0)-mouse.alpha)*smooth;
+ if(performance.now()-mouse.t>45){mouse.vx*=Math.exp(-dt*10);mouse.vy*=Math.exp(-dt*10);}
+ mouse.windX+=(mouse.vx*.19-mouse.windX)*smooth;mouse.windY+=(mouse.vy*.15-mouse.windY)*smooth;
+ if(mouse.alpha>.005){
+  const x=mouse.px,y=mouse.py;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,240);
+  glow.addColorStop(0,'rgba(255,255,255,'+(.24*mouse.alpha)+')');glow.addColorStop(.17,'rgba(255,255,255,'+(.12*mouse.alpha)+')');glow.addColorStop(.5,'rgba(255,255,255,'+(.035*mouse.alpha)+')');glow.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=glow;ctx.fillRect(x-240,y-240,480,480);
+ }
+ for(const f of flakes){
+  const dx=mouse.x-f.x,dy=mouse.y-f.y,dist=Math.hypot(dx,dy);
+  const influence=mouse.active?Math.max(0,1-dist/300)**2:0;
+  const depth=.35+f.z*.85;
+  const targetX=mouse.windX*depth*(.5+influence*2.4),targetY=mouse.windY*depth*(.5+influence*2.4);
+  f.vx+=(targetX-f.vx)*smooth;f.vy+=(targetY-f.vy)*smooth;
+  f.p+=dt*.95;f.x+=(Math.sin(f.p)*24+f.vx)*dt;f.y+=(f.v+f.vy)*dt;f.angle+=f.spin*dt;
+  if(f.y>h+18) {f.y=-18;f.x=Math.random()*w;} if(f.y<-18){f.y=h+18;f.x=Math.random()*w;}
+  if(f.x<-18)f.x=w+18;if(f.x>w+18)f.x=-18;
+  ctx.globalAlpha=Math.min(1,f.o+influence*.32);
+  if(f.kind===0){ctx.drawImage(sprites[0],f.x-f.r,f.y-f.r,f.r*2,f.r*2);}
+  else {ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);ctx.drawImage(sprites[f.kind],-f.r,-f.r,f.r*2,f.r*2);ctx.restore();}
+ }
+ ctx.globalAlpha=1;
+ if(window.cillaGlass)window.cillaGlass.render();
 }
 function tick(time){const dt=last?Math.min((time-last)/1000,.05):0;last=time;draw(dt);raf=requestAnimationFrame(tick);}
 function sync(){cancelAnimationFrame(raf);last=0;draw(0);if(!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick);}
@@ -123,28 +155,37 @@ vec3 sampleScene(vec2 p){
 }
 void main(){
  vec2 p=gl_FragCoord.xy/ratio-size*.5;
- vec2 halfSize=size*.5-vec2(1.);
+ vec2 halfSize=size*.5-vec2(.65);
  float radius=max(1.,halfSize.y);
  float d=sdf(p,halfSize,radius);
  float coverage=1.-smoothstep(-.8,.8,d);
  if(coverage<=0.){gl_FragColor=vec4(0.);return;}
- vec2 n=normalize(vec2(sdf(p+vec2(.8,0.),halfSize,radius)-sdf(p-vec2(.8,0.),halfSize,radius),sdf(p+vec2(0.,.8),halfSize,radius)-sdf(p-vec2(0.,.8),halfSize,radius))+vec2(.0001));
- float edge=exp(-max(-d,0.)/9.);
- float bend=pow(edge,.65)*(15.+pressed*5.);
- vec2 ray=p-n*bend;
- vec3 sharp=sampleScene(ray);
- vec3 soft=(sampleScene(ray+vec2(2.5,0.))+sampleScene(ray-vec2(2.5,0.))+sampleScene(ray+vec2(0.,2.5))+sampleScene(ray-vec2(0.,2.5)))*.25;
- vec3 glass=mix(sharp,soft,.32)*.87;
- float light=pow(max(dot(n,normalize(vec2(-.45,1.))),0.),2.);
- float rim=exp(-abs(d+1.2)*.95);
- float secondRim=exp(-abs(d+3.6)*.55);
- float top=clamp(p.y/size.y+.5,0.,1.);
- float hotspot=exp(-length((p-pointer)/vec2(105.,65.))*2.)*hover;
- glass+=vec3(.055+.045*top+.075*edge+.12*hotspot+.045*pressed);
- glass+=vec3(rim*(.16+.58*light)+secondRim*.10*light);
+ vec2 gradient=vec2(sdf(p+vec2(.5,0.),halfSize,radius)-sdf(p-vec2(.5,0.),halfSize,radius),sdf(p+vec2(0.,.5),halfSize,radius)-sdf(p-vec2(0.,.5),halfSize,radius));
+ vec2 n=gradient/max(length(gradient),.001);
+ float depth=max(-d,0.);
+ float bevel=19.+pressed*4.;
+ float t=clamp(depth/bevel,0.,1.);
+ float slope=(1.-t)*sqrt(max(0.,1.-t*t));
+ float magnify=.94-.035*pressed;
+ vec2 ray=p*magnify-n*(slope*29.+2.*exp(-depth/30.));
+ vec3 clear=sampleScene(ray);
+ vec3 soft=clear*.4;
+ soft+=(sampleScene(ray+vec2(2.,0.))+sampleScene(ray-vec2(2.,0.))+sampleScene(ray+vec2(0.,2.))+sampleScene(ray-vec2(0.,2.)))*.15;
+ vec3 glass=mix(clear,soft,.24)*.95;
+ vec2 lightDir=normalize(vec2(-.7,1.));
+ float topLight=pow(max(dot(n,lightDir),0.),3.);
+ float bottomLight=pow(max(dot(n,-lightDir),0.),4.);
+ float edge=exp(-depth/7.);
+ float fresnel=pow(1.-t,3.);
+ float rim=exp(-abs(d+1.05)*1.15);
+ float innerRim=exp(-abs(d+4.5)*.55);
+ float hotspot=exp(-length((p-pointer)/vec2(95.,50.))*1.8)*hover;
+ glass+=vec3(.034+.026*clamp(p.y/size.y+.5,0.,1.)+.055*fresnel+.13*hotspot+.025*pressed);
+ glass+=vec3(rim*(.22+.68*topLight+.48*bottomLight));
+ glass+=vec3(innerRim*(.015+.14*topLight+.11*bottomLight));
+ glass*=1.-.12*edge*(1.-max(topLight,bottomLight));
  gl_FragColor=vec4(clamp(glass,0.,1.),coverage);
-}
-`;
+}`;
 let gl,program,texture,uniforms,ready=false,px=0,py=0,hover=0,pressed=0,hTarget=0,pTarget=0,previous=0;
 function shader(type,source){
  const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
@@ -175,7 +216,7 @@ function render(){
  const now=performance.now(),dt=Math.min(.05,(now-(previous||now))/1000);previous=now;
  const lerp=motion.matches?1:1-Math.exp(-dt*17);
  hover+=(hTarget-hover)*lerp;pressed+=(pTarget-pressed)*lerp;
- const dpr=Math.min(devicePixelRatio||1,2),pad=24;
+ const dpr=Math.min(devicePixelRatio||1,2),pad=40;
  const width=Math.max(1,Math.round(rect.width*dpr)),height=Math.max(1,Math.round(rect.height*dpr));
  const cw=Math.round((rect.width+pad*2)*dpr),ch=Math.round((rect.height+pad*2)*dpr);
  if(surface.width!==width||surface.height!==height){surface.width=width;surface.height=height;}
@@ -198,6 +239,7 @@ window.addEventListener('pointercancel',()=>{pTarget=0;if(motion.matches)render(
 surface.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;lens.classList.remove('ready');});
 surface.addEventListener('webglcontextrestored',init);
 if(window.ResizeObserver)new ResizeObserver(render).observe(lens);
+window.addEventListener('resize',render);
 window.cillaGlass={render};init();
 })();
 </script>
