@@ -20,3 +20,7 @@ Import LiquidGlassEngine from src/glass/engine.js, create it with a scene canvas
 
 ## Checks
 Run `npm run check` and `npm test`. For visual verification, move the cursor, press the button, test reduced motion and disable WebGL to check fallback. A public release with an uploaded APK is required for a live download.
+
+## Neon analytics and private owner dashboard
+
+Deploy to Vercel (GitHub Pages alone cannot run the API). The database schema is in db/schema.sql. Configure DATABASE_URL and OWNER_ACCESS_KEY as server-only production environment variables. Use a cryptographically random owner key of at least 32 characters. Open /owner.html and enter the owner key. Never commit either secret. The dashboard displays page loads, download button presses, anonymous tab sessions, recent activity, and GitHub APK asset download counts across existing releases. These are not verified installations. Browser DNT and Global Privacy Control opt out; no names, IP addresses, fingerprints or persistent cross-site IDs are collected by this application. Events begin after deployment and are best-effort, not bot-proof. The owner key is held only in dashboard memory until lock/reload.
