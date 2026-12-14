@@ -8,7 +8,7 @@ export class PointerField {
    else{this.gx=e.clientX;this.gy=e.clientY;this.vx=0;this.vy=0;}
    this.x=e.clientX;this.y=e.clientY;this.last=now;this.active=true;};
   const leave=()=>{this.active=false;this.vx=this.vy=0;};
-  window.addEventListener('pointermove',move,opts);window.addEventListener('pointerdown',move,opts);
+  window.addEventListener('pointermove',move,opts);window.addEventListener('pointerdown',move,opts);window.addEventListener('pointerup',e=>{if(e.pointerType==='touch')leave();},opts);
   document.documentElement.addEventListener('pointerleave',leave,opts);window.addEventListener('blur',leave,opts);window.addEventListener('pointercancel',leave,opts);
  }
  update(dt,reduced=false){
