@@ -6,8 +6,8 @@ A minimal black APK download page with an independent WebGL glass engine and int
 - `src/glass/engine.js`: attach, detach, render, dispose multiple glass surfaces.
 - `src/glass/surface.js`: scene capture, spring motion, input, context recovery, CSS fallback.
 - `src/glass/gpu.js`: shader compilation, GPU texture uploads, uniforms and resource cleanup.
-- `src/glass/shaders.js`: rounded optical surface, Snell refraction, Fresnel reflection, transmission and highlights.
-- `src/snow/`: prerendered particle sprites, adaptive density, up to 6500 flakes and cursor-driven wind.
+- `src/glass/shaders.js`: rounded optical surface, Snell refraction, Fresnel reflection, transmission, high-contrast highlights and a darkened core for text legibility.
+- `src/snow/`: prerendered particle sprites, adaptive density, up to 6500 flakes, randomized page-load speed (0.65–1.85×), and cursor-driven wind.
 - `src/input/`: cursor velocity, smoothing and illumination state.
 - `src/release/`: latest published GitHub release lookup and APK selection.
 - `styles/`: responsive glass styling and accessible fallback.
