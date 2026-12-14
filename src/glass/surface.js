@@ -14,7 +14,7 @@ export class GlassSurface {
   on(element,'pointerdown',()=>{this.pt=1;});
   on(window,'pointerup',()=>{this.pt=0;});on(window,'pointercancel',()=>{this.pt=0;});on(window,'blur',()=>{this.pt=0;this.ht=0;});
   on(this.canvas,'webglcontextlost',e=>{e.preventDefault();this.gpu=null;element.classList.remove('glass-ready');});
-  on(this.canvas,'webglcontextrestored',()=>this.initialize());
+  on(this.canvas,'webglcontextrestored',()=>{this.initialize();this.options.invalidate?.();});
   this.initialize();
  }
  initialize(){try{this.gpu=new GlassGPU(this.canvas);}catch(e){this.gpu=null;this.element.classList.remove('glass-ready');console.warn('Glass fallback:',e.message);}}
