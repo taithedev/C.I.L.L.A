@@ -12,3 +12,5 @@ button:focus-visible{outline:2px solid #fff}button:disabled{opacity:.65;cursor:w
 #status{position:absolute;top:100%;left:0;right:0;margin:0;padding:0 16px;color:#bbb;font-size:13px;line-height:1.5}
 #status:empty{display:none}a{color:#fff}
 @media(prefers-reduced-motion:reduce){[data-liquid-glass]{transform:none!important}}
+
+.privacy-notice{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;color:#999;font-size:11px;pointer-events:none;line-height:1.5}
