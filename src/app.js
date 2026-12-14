@@ -1,9 +1,13 @@
 import {PointerField} from './input/pointer.js';
 import {SnowField} from './snow/field.js';
 import {LiquidGlassEngine} from './glass/engine.js';
+import {recordEvent} from './analytics/client.js';
 import {attachDownload} from './release/download.js';
 const canvas=document.querySelector('#snow'),motion=matchMedia('(prefers-reduced-motion: reduce)');
-attachDownload(document.querySelector('#download'),document.querySelector('#status'));
+const downloadButton=document.querySelector('#download');
+recordEvent('visit');
+downloadButton.addEventListener('click',()=>recordEvent('download_click'));
+attachDownload(downloadButton,document.querySelector('#status'));
 const pointer=new PointerField(),snow=new SnowField(canvas),glass=new LiquidGlassEngine(canvas);
 for(const node of document.querySelectorAll('[data-liquid-glass]'))glass.attach(node,{ior:1.46,opticalDepth:58});
 let raf=0,last=0;
