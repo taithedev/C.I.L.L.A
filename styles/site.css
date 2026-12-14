@@ -16,3 +16,16 @@ main{position:relative;padding:24px;max-width:100%;text-align:center}
 .privacy-notice{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;color:#999;font-size:11px;pointer-events:none;line-height:1.5}
 
 @media(max-height:360px){body{align-content:start}.privacy-notice,#status{position:static}.privacy-notice{padding:8px 16px}#status:not(:empty){margin-top:12px}}
+
+/* Keep the white label readable when a bright flake refracts under it. */
+#download{background:radial-gradient(ellipse at center,#0008 0%,#0004 48%,transparent 78%)}
+@media(prefers-contrast:more){
+ #download{background:#000c;text-shadow:none}
+ [data-liquid-glass]{outline:1px solid #fff}
+}
+@media(forced-colors:active){
+ .glass-render,#snow{display:none}
+ [data-liquid-glass],[data-liquid-glass].glass-ready{background:Canvas;border:2px solid ButtonText;box-shadow:none;backdrop-filter:none}
+ #download{background:Canvas;color:ButtonText;text-shadow:none}
+ #download:focus-visible{outline-color:Highlight}
+}
