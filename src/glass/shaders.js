@@ -61,10 +61,21 @@ void main(){
  float darkBand=exp(-abs(d+8.)*.32);
  float hotspot=exp(-length((p-pointer)/vec2(105.,58.))*1.9)*hover;
  vec3 reflection=scene(p+n*(8.+u*25.));
- vec3 material=mix(transmission*.93,reflection*.65,F*.85);
- material+=vec3(.018+.018*clamp(p.y/size.y+.5,0.,1.)+.028*pressed);
- material*=1.-darkBand*.12*(1.-max(top,bottom));
- material+=vec3(F*.23+rim*(.10+.82*top+.67*bottom)+inner*(.02+.16*top+.12*bottom));
- material+=vec3(hotspot*(.065+.10*u));
+ // Contrast curve preserves bright refracted snow against a near-black core.
+ vec3 raw=mix(transmission,reflection*.72,F*.78);
+ vec3 contrast=pow(max(raw,vec3(0.)),vec3(.84));
+ contrast=clamp((contrast-vec3(.045))*1.42+vec3(.015),0.,1.);
+ float edgeZone=1.-smoothstep(5.,23.,depth);
+ float vertical=clamp(p.y/size.y+.5,0.,1.);
+ float key=pow(max(dot(n,normalize(vec2(-.48,.88))),0.),7.);
+ float bounce=pow(max(dot(n,normalize(vec2(.65,-.76))),0.),6.);
+ vec3 material=contrast*mix(.46,.91,edgeZone);
+ material+=vec3(.016+.030*vertical+.018*pressed);
+ material*=1.-darkBand*.38*(1.-.65*max(top,bottom));
+ material+=vec3(F*.13+rim*(.08+.92*key+.73*bounce)+inner*(.025+.20*top+.14*bottom));
+ material+=vec3(hotspot*(.075+.17*u));
+ // Keep the interior behind white lettering below the 4.5:1 contrast threshold.
+ float textZone=smoothstep(10.,22.,depth);
+ material=mix(material,min(material,vec3(.43)),textZone);
  gl_FragColor=vec4(clamp(material,0.,1.),coverage);
 }`;
