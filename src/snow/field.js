@@ -1,18 +1,24 @@
 import {buildAtlas} from './atlas.js';
-export const DEFAULT_SNOW=Object.freeze({maxParticles:6500,minParticles:900,areaPerParticle:390,minSpeed:230,maxSpeed:760,maxDpr:2,minSpeedScale:.65,maxSpeedScale:1.85});
+export const DEFAULT_SNOW=Object.freeze({maxParticles:6500,minParticles:900,areaPerParticle:390,minSpeed:230,maxSpeed:760,maxDpr:2,maxPixels:5200000,minSpeedScale:.65,maxSpeedScale:1.85});
 export function randomSnowSpeed(min=.65,max=1.85,rng=Math.random){
  if(!Number.isFinite(min)||!Number.isFinite(max)||min<=0||max<min)throw new RangeError('Invalid snowfall speed range');
  return min+(max-min)*Math.min(1,Math.max(0,rng()));
 }
 export class SnowField {
  constructor(canvas,options={}){
-  this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.options={...DEFAULT_SNOW,...options};this.speedScale=randomSnowSpeed(this.options.minSpeedScale,this.options.maxSpeedScale);this.steps=24;this.atlas=buildAtlas(this.steps);this.flakes=[];this.quality=1;this.frameAverage=16.7;this.slowFrames=0;this.fastFrames=0;
+  this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});if(!this.ctx)throw Error('Canvas2D unavailable');this.options={...DEFAULT_SNOW,...options};this.speedScale=randomSnowSpeed(this.options.minSpeedScale,this.options.maxSpeedScale);this.steps=24;this.atlas=buildAtlas(this.steps);this.flakes=[];this.quality=1;this.frameAverage=16.7;this.slowFrames=0;this.fastFrames=0;
   this.resize();
  }
  resize(){
-  const r=this.canvas.getBoundingClientRect();this.w=Math.max(1,r.width);this.h=Math.max(1,r.height);
-  this.dpr=Math.min(devicePixelRatio||1,this.options.maxDpr);
-  this.canvas.width=Math.round(this.w*this.dpr);this.canvas.height=Math.round(this.h*this.dpr);
+  const r=this.canvas.getBoundingClientRect(),oldW=this.w,oldH=this.h;
+  this.w=Math.max(1,r.width);this.h=Math.max(1,r.height);
+  this.dpr=Math.min(globalThis.devicePixelRatio||1,this.options.maxDpr,Math.sqrt(this.options.maxPixels/(this.w*this.h)));
+  const width=Math.max(1,Math.floor(this.w*this.dpr)),height=Math.max(1,Math.floor(this.h*this.dpr));
+  if(this.canvas.width!==width)this.canvas.width=width;
+  if(this.canvas.height!==height)this.canvas.height=height;
+  if(oldW&&oldH&&(oldW!==this.w||oldH!==this.h)){
+   for(const f of this.flakes){f.x*=this.w/oldW;f.y*=this.h/oldH;}
+  }
   this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);this.syncCount();
  }
  syncCount(){
