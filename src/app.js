@@ -8,13 +8,50 @@ const downloadButton=document.querySelector('#download');
 recordEvent('visit');
 downloadButton.addEventListener('click',()=>recordEvent('download_click'));
 attachDownload(downloadButton,document.querySelector('#status'));
-const pointer=new PointerField(),snow=new SnowField(canvas),glass=new LiquidGlassEngine(canvas);
-for(const node of document.querySelectorAll('[data-liquid-glass]'))glass.attach(node,{ior:1.46,opticalDepth:58});
-let raf=0,last=0;
-function render(dt){pointer.update(dt,motion.matches);snow.render(motion.matches?0:dt,pointer);glass.render(dt,motion.matches);}
-function tick(now){const ms=last?now-last:0;last=now;snow.adapt(ms);render(Math.min(ms/1000,.05));raf=requestAnimationFrame(tick);}
-function sync(){cancelAnimationFrame(raf);last=0;render(0);if(!motion.matches&&!document.hidden)raf=requestAnimationFrame(tick);}
-window.addEventListener('resize',()=>{snow.resize();render(0);});
-window.addEventListener('pointermove',()=>{if(motion.matches)render(0);});
-document.documentElement.addEventListener('pointerleave',()=>{if(motion.matches)render(0);});
-document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);sync();
+
+function startScene(){
+ const snow=new SnowField(canvas),pointer=new PointerField(),glass=new LiquidGlassEngine(canvas);
+ const forced=matchMedia('(forced-colors: active)');
+ let raf=null,last=null,needsResize=false;
+ const visible=()=>!document.hidden&&!forced.matches;
+ const draw=(dt)=>{
+  pointer.update(dt,motion.matches);
+  snow.render(motion.matches?0:dt,pointer);
+  glass.render(dt,motion.matches);
+ };
+ const queue=()=>{
+  if(raf===null&&visible())raf=requestAnimationFrame(frame);
+ };
+ function frame(now){
+  raf=null;
+  if(!visible())return;
+  if(needsResize){needsResize=false;snow.resize();}
+  const ms=last===null?0:now-last;
+  last=motion.matches?null:now;
+  if(!motion.matches)snow.adapt(ms);
+  draw(Math.min(ms/1000,.05));
+  if(!motion.matches)queue();
+ }
+ function reset(){
+  if(raf!==null)cancelAnimationFrame(raf);
+  raf=null;last=null;
+  queue();
+ }
+ function resize(){needsResize=true;queue();}
+ const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(queue);
+ for(const node of document.querySelectorAll('[data-liquid-glass]')){
+  glass.attach(node,{ior:1.46,opticalDepth:58,invalidate:queue});
+  observer?.observe(node);
+ }
+ window.addEventListener('resize',resize);
+ window.visualViewport?.addEventListener('resize',resize);
+ for(const event of ['pointermove','pointerdown','pointerup','pointercancel','scroll','blur']){
+  window.addEventListener(event,queue,{passive:true});
+ }
+ document.documentElement.addEventListener('pointerleave',queue);
+ document.addEventListener('visibilitychange',reset);
+ motion.addEventListener('change',reset);
+ forced.addEventListener('change',()=>{needsResize=true;reset();});
+ reset();
+}
+try{startScene();}catch(error){console.warn('Cilla visual fallback:',error.message);}
