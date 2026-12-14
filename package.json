@@ -1,10 +1,13 @@
 {
   "name": "cilla",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/app.js && node --check src/glass/gpu.js && node --check src/glass/surface.js && node --check src/glass/engine.js && node --check src/glass/shaders.js && node --check src/snow/field.js && node --check src/snow/atlas.js && node --check src/input/pointer.js && node --check src/release/download.js"
+    "check": "node --check src/app.js && node --check src/glass/gpu.js && node --check src/glass/surface.js && node --check src/glass/engine.js && node --check src/glass/shaders.js && node --check src/snow/field.js && node --check src/snow/atlas.js && node --check src/input/pointer.js && node --check src/release/download.js && node --check api/event.js && node --check api/owner.js && node --check server/db.js && node --check server/releases.js && node --check src/analytics/client.js && node --check src/analytics/owner.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
   }
 }
