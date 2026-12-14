@@ -1,8 +1,12 @@
 import {buildAtlas} from './atlas.js';
-export const DEFAULT_SNOW=Object.freeze({maxParticles:6500,minParticles:900,areaPerParticle:390,minSpeed:230,maxSpeed:760,maxDpr:2});
+export const DEFAULT_SNOW=Object.freeze({maxParticles:6500,minParticles:900,areaPerParticle:390,minSpeed:230,maxSpeed:760,maxDpr:2,minSpeedScale:.65,maxSpeedScale:1.85});
+export function randomSnowSpeed(min=.65,max=1.85,rng=Math.random){
+ if(!Number.isFinite(min)||!Number.isFinite(max)||min<=0||max<min)throw new RangeError('Invalid snowfall speed range');
+ return min+(max-min)*Math.min(1,Math.max(0,rng()));
+}
 export class SnowField {
  constructor(canvas,options={}){
-  this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.options={...DEFAULT_SNOW,...options};this.steps=24;this.atlas=buildAtlas(this.steps);this.flakes=[];this.quality=1;this.frameAverage=16.7;this.slowFrames=0;this.fastFrames=0;
+  this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.options={...DEFAULT_SNOW,...options};this.speedScale=randomSnowSpeed(this.options.minSpeedScale,this.options.maxSpeedScale);this.steps=24;this.atlas=buildAtlas(this.steps);this.flakes=[];this.quality=1;this.frameAverage=16.7;this.slowFrames=0;this.fastFrames=0;
   this.resize();
  }
  resize(){
@@ -13,7 +17,7 @@ export class SnowField {
  }
  syncCount(){
   const o=this.options;const desired=Math.round(Math.max(o.minParticles,Math.min(o.maxParticles,this.w*this.h/o.areaPerParticle))*this.quality);
-  while(this.flakes.length<desired){const z=Math.random();this.flakes.push({x:Math.random()*this.w,y:Math.random()*this.h,z,r:1.3+z*z*5.6,speed:o.minSpeed+z*(o.maxSpeed-o.minSpeed),alpha:.12+z*.69,phase:Math.random()*6.283,spin:(Math.random()-.5)*3.8,angle:Math.random()*6.283,kind:z<.24?0:1+Math.floor(Math.random()*3),vx:0,vy:0});}
+  while(this.flakes.length<desired){const z=Math.random();this.flakes.push({x:Math.random()*this.w,y:Math.random()*this.h,z,r:1.3+z*z*5.6,speed:(o.minSpeed+z*(o.maxSpeed-o.minSpeed))*this.speedScale,alpha:.12+z*.69,phase:Math.random()*6.283,spin:(Math.random()-.5)*3.8,angle:Math.random()*6.283,kind:z<.24?0:1+Math.floor(Math.random()*3),vx:0,vy:0});}
   if(this.flakes.length>desired)this.flakes.length=desired;
  }
  adapt(ms){
