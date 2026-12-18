@@ -1,7 +1,8 @@
 export const RELEASE_REPOSITORY='taithedev/C.I.L.L.A';
-export function selectAPK(release){
- const assets=(Array.isArray(release?.assets)?release.assets:[]).filter(a=>a.state==='uploaded'&&typeof a.name==='string'&&/\.apk$/i.test(a.name)&&typeof a.browser_download_url==='string');
- return assets.find(a=>/universal/i.test(a.name))||assets[0]||null;
+export function selectAPK(release,repo=RELEASE_REPOSITORY){
+ const assets=(Array.isArray(release?.assets)?release.assets:[]).filter(a=>a?.state==='uploaded'&&typeof a.name==='string'&&/\.apk$/i.test(a.name)&&typeof a.browser_download_url==='string');
+ const valid=assets.filter(a=>{try{validateAPK(a.browser_download_url,repo);return true;}catch{return false;}});
+ return valid.find(a=>/universal/i.test(a.name))||valid[0]||null;
 }
 export function validateAPK(url,repo=RELEASE_REPOSITORY){
  const target=new URL(url);if(target.origin!=='https://github.com'||target.username||target.password||target.search||target.hash||!/\.apk$/i.test(target.pathname)||!target.pathname.toLowerCase().startsWith('/'+repo.toLowerCase()+'/releases/download/'))throw Error('Unexpected download address.');
@@ -18,9 +19,7 @@ export async function findDownload(repo,signal,request=fetch){
  }
  function pick(release){
   if(!release||release.draft||release.prerelease)return null;
-  const apk=selectAPK(release);if(!apk)return null;
-  validateAPK(apk.browser_download_url,repo);
-  return apk;
+  return selectAPK(release,repo);
  }
  const latest=await load('/latest');
  const apk=pick(latest);if(apk)return {apk,fallback:false};
