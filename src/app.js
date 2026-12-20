@@ -18,3 +18,11 @@ window.addEventListener('resize',()=>{snow.resize();render(0);});
 window.addEventListener('pointermove',()=>{if(motion.matches)render(0);});
 document.documentElement.addEventListener('pointerleave',()=>{if(motion.matches)render(0);});
 document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);sync();
+
+// F12 opens the owner key gate; authentication remains server-side.
+window.addEventListener('keydown',event=>{
+ if(event.key==='F12'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+  event.preventDefault();
+  window.location.assign(new URL('./owner.html',window.location.href));
+ }
+});
