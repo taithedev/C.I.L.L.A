@@ -17,3 +17,11 @@ async function refresh(){
 $('login').addEventListener('submit',e=>{e.preventDefault();key=$('key').value.trim();refresh();});
 $('refresh').addEventListener('click',refresh);
 $('lock').addEventListener('click',()=>{controller?.abort();key='';$('dashboard').hidden=true;$('metrics').replaceChildren();$('activity').replaceChildren();$('daily').replaceChildren();$('login').hidden=false;$('key').value='';$('status').textContent='Locked';});
+
+// Reopening via F12 always discards the in-memory key and requires login.
+window.addEventListener('keydown',event=>{
+ if(event.key==='F12'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+  event.preventDefault();
+  window.location.reload();
+ }
+});
